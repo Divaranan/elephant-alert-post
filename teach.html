@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elephant Alert Post - Teach the camera</title>
+<style>
+  :root { --bg:#0f1512; --card:#18211c; --line:#2a3a31; --text:#e8efe9; --muted:#9db0a3; --green:#3ecf7a; --red:#ff5a4f; --amber:#ffb23f; --blue:#5aa9ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .grid { display:grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 820px) { .grid { grid-template-columns: 1.2fr 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { flex: 1 1 140px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #22302a; color: var(--text); font-size: 15px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+  button.primary { background: #1f6f45; border-color: #2a8a58; }
+  button.teach-e { background: #7f1d1d; border-color: #b91c1c; font-size: 17px; font-weight: 700; padding: 16px; }
+  button.teach-n { background: #1e3a5f; border-color: #2563eb; font-size: 17px; font-weight: 700; padding: 16px; }
+  button.teach-p { background: #713f12; border-color: #b45309; font-size: 15px; font-weight: 700; }
+  button.active { outline: 3px solid #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .count { display:block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 2px; }
+  .status { display:flex; gap:8px; flex-wrap: wrap; font-size: 13px; margin-top: 10px; }
+  .pill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.on { color: #0c110e; background: var(--green); border-color: var(--green); }
+  video { width: 100%; border-radius: 10px; background: #000; display:block; min-height: 180px; }
+  #banner { text-align:center; font-size: 30px; font-weight: 800; padding: 16px; border-radius: 10px; margin-top: 10px; background: #22302a; }
+  #banner.elephant { background: var(--red); color: #fff; }
+  #banner.person { background: var(--amber); color: #2b1a00; }
+  .bar { margin: 8px 0; }
+  .bar .name { display:flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .bar .track { height: 12px; background: #0c110e; border-radius: 6px; overflow: hidden; border:1px solid var(--line); }
+  .bar .fill { height: 100%; width: 0%; transition: width .15s; }
+  .opt { display:flex; align-items:center; gap:8px; font-size: 14px; margin-top: 10px; }
+  .opt input[type=range] { flex: 1; }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); max-height: 150px; overflow-y: auto; white-space: pre-wrap; background:#0c110e; padding:8px; border-radius: 8px; border:1px solid var(--line); margin-top: 10px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.55; }
+  ol.hint { padding-left: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Elephant Alert Post</h1>
+  <p class="sub">Teach the camera: "this is my elephant". Works on the tablet, no API key, no training website.</p>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Camera</h2>
+        <video id="video" autoplay playsinline muted></video>
+        <div id="banner">Press "Start camera"</div>
+        <div id="bars"></div>
+        <div class="row">
+          <button id="btnCam" class="primary">Start camera</button>
+          <button id="btnFlip">Switch camera</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>1. Teach (hold the button down)</h2>
+        <div class="row">
+          <button id="tE" class="teach-e" data-label="elephant">This is ELEPHANT<span class="count" id="cE">0 photos</span></button>
+          <button id="tN" class="teach-n" data-label="empty">This is EMPTY<span class="count" id="cN">0 photos</span></button>
+        </div>
+        <div class="row">
+          <button id="tP" class="teach-p" data-label="person">This is a PERSON (optional)<span class="count" id="cP">0 photos</span></button>
+        </div>
+        <div class="row">
+          <button id="btnClear">Forget everything</button>
+        </div>
+        <ol class="hint">
+          <li>Put the toy elephant in front of the camera. <b>Hold</b> "This is ELEPHANT" and slowly move/turn the toy (about 40 photos).</li>
+          <li>Take the toy away. <b>Hold</b> "This is EMPTY" (about 40 photos of the empty place).</li>
+          <li>Optional: show your hand/face and hold "PERSON".</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h2>2. Connect ESP32</h2>
+        <div class="row">
+          <button id="btnBle">Bluetooth (tablet)</button>
+          <button id="btnUsb">USB (laptop)</button>
+        </div>
+        <div class="status">
+          <span id="pModel" class="pill">AI: loading…</span>
+          <span id="pCam" class="pill">Camera: off</span>
+          <span id="pLink" class="pill">ESP32: not connected</span>
+          <span id="pPir" class="pill">PIR: quiet</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. Watch</h2>
+        <div class="opt"><input id="optSound" type="checkbox" checked><label for="optSound">Tablet also plays a siren sound</label></div>
+        <div class="opt"><input id="optPir" type="checkbox"><label for="optPir">Alarm only after PIR feels movement</label></div>
+        <div class="opt"><span>Sure</span><input id="optThr" type="range" min="50" max="99" value="80"><span id="thrVal">80%</span></div>
+        <div class="row">
+          <button id="btnRun" class="primary">Start watching</button>
+          <button data-send="C">Stop alarm</button>
+        </div>
+        <div class="row">
+          <button data-send="E">Test E</button>
+          <button id="btnBeep">Test sound</button>
+        </div>
+        <div id="log"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.6/dist/knn-classifier.min.js"></script>
+<script>
+const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const LABELS = ["elephant", "empty", "person"];
+const COLORS = { elephant: "#ff5a4f", empty: "#5aa9ff", person: "#ffb23f" };
+const HOLD_MS = 700, ALARM_REPEAT_MS = 15000, PERSON_REPEAT_MS = 1500, PIR_WINDOW_MS = 10000, STORE_KEY = "elephantTeachData";
+
+let net = null, knn = null, stream = null, facing = "environment";
+let teaching = null, teachTimer = null, watching = false, loopBusy = false;
+let serialWriter = null, serialPort = null, bleRx = null;
+let lastMotion = 0, elephantSince = 0, lastAlarm = 0, lastPerson = 0, state = "";
+
+const $ = id => document.getElementById(id);
+function log(m) { $("log").textContent = `[${new Date().toLocaleTimeString()}] ${m}\n` + $("log").textContent.slice(0, 5000); }
+function pill(id, t, on) { $(id).textContent = t; $(id).classList.toggle("on", !!on); }
+$("optThr").addEventListener("input", () => $("thrVal").textContent = $("optThr").value + "%");
+
+$("bars").innerHTML = LABELS.map(l => `<div class="bar"><div class="name"><span>${l}</span><span id="pct_${l}">-</span></div><div class="track"><div class="fill" id="fill_${l}" style="background:${COLORS[l]}"></div></div></div>`).join("");
+
+function counts() { return knn ? knn.getClassExampleCount() : {}; }
+function showCounts() {
+  const c = counts();
+  $("cE").textContent = (c.elephant || 0) + " photos";
+  $("cN").textContent = (c.empty || 0) + " photos";
+  $("cP").textContent = (c.person || 0) + " photos";
+}
+
+function saveData() {
+  try {
+    const ds = knn.getClassifierDataset(), out = {};
+    for (const k in ds) out[k] = { shape: ds[k].shape, data: Array.from(ds[k].dataSync()) };
+    localStorage.setItem(STORE_KEY, JSON.stringify(out));
+  } catch (e) { log("Could not save teach data: " + e.message); }
+}
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY); if (!raw) return;
+    const obj = JSON.parse(raw), ds = {};
+    for (const k in obj) ds[k] = tf.tensor2d(obj[k].data, obj[k].shape);
+    knn.setClassifierDataset(ds);
+    log("Loaded saved teaching from this tablet");
+  } catch (e) { log("Saved data could not be loaded, teach again"); }
+}
+
+(async function init() {
+  try {
+    net = await mobilenet.load({ version: 2, alpha: 1.0 });
+    knn = knnClassifier.create();
+    loadData(); showCounts();
+    pill("pModel", "AI: ready", true);
+    log("AI ready. Start the camera.");
+  } catch (e) { pill("pModel", "AI: failed (internet?)", false); log("AI load error: " + e.message); }
+})();
+
+async function startCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  $("video").srcObject = stream;
+  await new Promise(r => $("video").onloadeddata = r);
+  pill("pCam", "Camera: " + (facing === "user" ? "front" : "back"), true);
+  $("banner").textContent = "Teach me, then press Start watching";
+  requestAnimationFrame(loop);
+}
+$("btnCam").addEventListener("click", async () => { try { await startCamera(); } catch (e) { log("Camera error: " + e.message); alert("Camera error: " + e.message + "\nOpen the page with an https:// link in Chrome."); } });
+$("btnFlip").addEventListener("click", async () => { facing = facing === "environment" ? "user" : "environment"; if (stream) { try { await startCamera(); } catch (e) { log("Camera error: " + e.message); } } });
+
+function embed() { return tf.tidy(() => net.infer($("video"), true)); }
+
+function addExample(label) {
+  if (!net || !stream) return;
+  const e = embed();
+  knn.addExample(e, label);
+  e.dispose();
+  showCounts();
+}
+document.querySelectorAll("[data-label]").forEach(b => {
+  const start = ev => {
+    ev.preventDefault();
+    if (!net || !stream) { alert("Wait for 'AI: ready' and start the camera first."); return; }
+    teaching = b.dataset.label; b.classList.add("active");
+    addExample(teaching);
+    teachTimer = setInterval(() => addExample(teaching), 150);
+  };
+  const stop = () => { if (!teaching) return; clearInterval(teachTimer); b.classList.remove("active"); log(`Taught ${teaching}: ${counts()[teaching] || 0} photos`); teaching = null; saveData(); };
+  b.addEventListener("pointerdown", start);
+  b.addEventListener("pointerup", stop); b.addEventListener("pointerleave", stop); b.addEventListener("pointercancel", stop);
+});
+$("btnClear").addEventListener("click", () => {
+  if (!confirm("Forget all taught photos?")) return;
+  knn.clearAllClasses(); try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+  showCounts(); log("Forgot everything");
+});
+
+async function loop() {
+  if (!stream) return;
+  if (!loopBusy && net && knn && !teaching) {
+    const c = counts();
+    if ((c.elephant || 0) > 0 && (c.empty || 0) > 0) {
+      loopBusy = true;
+      const e = embed();
+      try {
+        const total = Object.values(c).reduce((a, b) => a + b, 0);
+        const res = await knn.predictClass(e, Math.min(10, total));
+        LABELS.forEach(l => {
+          const p = Math.round((res.confidences[l] || 0) * 100);
+          $("pct_" + l).textContent = p + "%"; $("fill_" + l).style.width = p + "%";
+        });
+        decide(res.label, res.confidences[res.label] || 0);
+      } finally { e.dispose(); loopBusy = false; }
+    }
+  }
+  setTimeout(() => requestAnimationFrame(loop), 120);
+}
+
+function decide(label, conf) {
+  const now = Date.now(), b = $("banner");
+  const sure = conf >= $("optThr").value / 100;
+  const pirOk = !$("optPir").checked || now - lastMotion < PIR_WINDOW_MS;
+  if (label === "elephant" && sure) {
+    if (state !== "elephant") elephantSince = now;
+    state = "elephant";
+    b.className = "elephant";
+    const held = now - elephantSince >= HOLD_MS;
+    b.textContent = !watching ? "Elephant (press Start watching)" : !pirOk ? "Elephant (waiting for PIR)" : held ? "ELEPHANT! ALARM" : "Elephant? checking…";
+    if (watching && pirOk && held && now - lastAlarm > ALARM_REPEAT_MS) {
+      lastAlarm = now; send("E"); if ($("optSound").checked) siren(4); log("Elephant! Sent E");
+    }
+  } else if (label === "person" && sure) {
+    state = "person"; b.className = "person"; b.textContent = "Person";
+    if (watching && now - lastPerson > PERSON_REPEAT_MS) { lastPerson = now; send("P"); }
+  } else {
+    state = "empty"; b.className = ""; b.textContent = watching ? "Watching… all clear" : "Clear";
+  }
+}
+
+let audioCtx = null;
+function siren(seconds) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sawtooth"; o.connect(g); g.connect(audioCtx.destination);
+    const t = audioCtx.currentTime;
+    g.gain.setValueAtTime(0.25, t);
+    for (let i = 0; i < seconds * 2; i++) {
+      o.frequency.setValueAtTime(650, t + i * 0.5);
+      o.frequency.linearRampToValueAtTime(1100, t + i * 0.5 + 0.25);
+      o.frequency.linearRampToValueAtTime(650, t + i * 0.5 + 0.5);
+    }
+    g.gain.setValueAtTime(0, t + seconds);
+    o.start(t); o.stop(t + seconds + 0.05);
+  } catch (e) { log("Sound error: " + e.message); }
+}
+$("btnBeep").addEventListener("click", () => siren(2));
+
+$("btnRun").addEventListener("click", () => {
+  const c = counts();
+  if (!watching && (!(c.elephant > 0) || !(c.empty > 0))) { alert("Teach ELEPHANT and EMPTY first."); return; }
+  watching = !watching;
+  $("btnRun").textContent = watching ? "Stop watching" : "Start watching";
+  if (watching && $("optSound").checked) { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); }
+  log(watching ? "Watching started" : "Watching stopped");
+});
+
+async function send(ch) {
+  try {
+    const d = new TextEncoder().encode(ch);
+    if (serialWriter) await serialWriter.write(d);
+    if (bleRx) { if (bleRx.writeValueWithoutResponse) await bleRx.writeValueWithoutResponse(d); else await bleRx.writeValue(d); }
+  } catch (e) { log("Send error: " + e.message); }
+}
+document.querySelectorAll("[data-send]").forEach(b => b.addEventListener("click", () => { send(b.dataset.send); log("Sent " + b.dataset.send); }));
+
+function onBoardLine(line) {
+  line = line.trim(); if (!line) return;
+  if (line === "M") {
+    lastMotion = Date.now(); pill("pPir", "PIR: movement!", true);
+    setTimeout(() => { if (Date.now() - lastMotion >= 1500) pill("pPir", "PIR: quiet", false); }, 1600);
+  } else log("ESP32: " + line);
+}
+
+$("btnUsb").addEventListener("click", async () => {
+  if (!("serial" in navigator)) { alert("USB needs Chrome or Edge on a laptop."); return; }
+  try {
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 115200 });
+    serialWriter = serialPort.writable.getWriter();
+    pill("pLink", "ESP32: USB", true); log("USB connected");
+    const dec = new TextDecoder(); let buf = "";
+    while (serialPort.readable) {
+      const r = serialPort.readable.getReader();
+      try { while (true) { const { value, done } = await r.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf("\n")) >= 0) { onBoardLine(buf.slice(0, i)); buf = buf.slice(i + 1); } } }
+      catch (e) { log("USB stopped: " + e.message); break; } finally { r.releaseLock(); }
+    }
+    serialWriter = null; pill("pLink", "ESP32: not connected", false);
+  } catch (e) { log("USB error: " + e.message); }
+});
+
+$("btnBle").addEventListener("click", async () => {
+  if (!navigator.bluetooth) { alert("Bluetooth needs Chrome on Android."); return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "QPLUS" }, { services: [NUS_SERVICE] }], optionalServices: [NUS_SERVICE] });
+    dev.addEventListener("gattserverdisconnected", () => { bleRx = null; pill("pLink", "ESP32: not connected", false); log("Bluetooth disconnected"); });
+    const svc = await (await dev.gatt.connect()).getPrimaryService(NUS_SERVICE);
+    bleRx = await svc.getCharacteristic(NUS_RX);
+    const tx = await svc.getCharacteristic(NUS_TX);
+    await tx.startNotifications();
+    tx.addEventListener("characteristicvaluechanged", ev => onBoardLine(new TextDecoder().decode(ev.target.value)));
+    pill("pLink", "ESP32: Bluetooth", true); log("Bluetooth connected: " + dev.name);
+  } catch (e) { log("Bluetooth error: " + e.message); }
+});
+</script>
+</body>
+</html>
