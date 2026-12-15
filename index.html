@@ -67,6 +67,18 @@
       </div>
 
       <div class="card" style="margin-top:12px">
+        <h2>1b. Show Gemini YOUR elephant (optional, recommended for toys)</h2>
+        <div class="row">
+          <button id="btnRefCam">Take photo of my elephant</button>
+          <button id="btnRefFile">Upload photo</button>
+          <input id="refFile" type="file" accept="image/*" multiple style="display:none">
+        </div>
+        <div id="refs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
+        <div class="row"><button id="btnRefClear">Remove my photos</button></div>
+        <p class="hint">Put the toy in front of the camera and press "Take photo" 2-3 times from different sides, or upload clear photos of the toy. Gemini will then look for THIS elephant.</p>
+      </div>
+
+      <div class="card" style="margin-top:12px">
         <h2>2. Connect ESP32</h2>
         <div class="row">
           <button id="btnBle">Bluetooth (tablet)</button>
@@ -177,12 +189,55 @@ function grabFrame() {
   return url.split(",")[1];
 }
 
+let refs = [];
+try { refs = JSON.parse(localStorage.getItem("elephantRefs") || "[]"); } catch (e) { refs = []; }
+function saveRefs() { try { localStorage.setItem("elephantRefs", JSON.stringify(refs)); } catch (e) { log("Could not save photos (too big?)"); } }
+function showRefs() {
+  $("refs").innerHTML = refs.length ? refs.map((r, i) => `<img src="data:image/jpeg;base64,${r}" style="height:70px;border-radius:6px;border:2px solid #3ecf7a" title="Elephant photo ${i + 1}">`).join("")
+    : '<span class="hint" style="margin:0">No elephant photos yet</span>';
+}
+function shrink(source, w0, h0) {
+  const w = 480, h = Math.round(480 * h0 / w0);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d").drawImage(source, 0, 0, w, h);
+  return c.toDataURL("image/jpeg", 0.75).split(",")[1];
+}
+function addRef(b64) { refs.push(b64); if (refs.length > 4) refs.shift(); saveRefs(); showRefs(); log("Elephant photo saved (" + refs.length + "/4)"); }
+showRefs();
+$("btnRefCam").addEventListener("click", () => {
+  const v = $("video");
+  if (!stream || !v.videoWidth) { alert("Press Start camera first."); return; }
+  addRef(shrink(v, v.videoWidth, v.videoHeight));
+});
+$("btnRefFile").addEventListener("click", () => $("refFile").click());
+$("refFile").addEventListener("change", e => {
+  [...e.target.files].forEach(f => {
+    const img = new Image();
+    img.onload = () => { addRef(shrink(img, img.naturalWidth, img.naturalHeight)); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  });
+  e.target.value = "";
+});
+$("btnRefClear").addEventListener("click", () => { refs = []; saveRefs(); showRefs(); log("Elephant photos removed"); });
+
 const PROMPT = `You are the eyes of an elephant early-warning post at a village edge (a school demo).
 Look at the photo. Decide what is in it:
 - "elephant": any elephant is visible — a real elephant, a toy or model elephant, or an elephant figure. Even if it is small, lying down or partly hidden.
 - "person": a person, face, hand or body part is visible and there is no elephant.
 - "nothing": neither.
 If an elephant and a person are both visible, answer "elephant".`;
+
+function buildParts(img) {
+  const parts = [];
+  if (refs.length) {
+    parts.push({ text: "REFERENCE PHOTOS: these show OUR elephant for this demo (it may be a toy or a model). Remember how it looks." });
+    refs.forEach(r => parts.push({ inline_data: { mime_type: "image/jpeg", data: r } }));
+    parts.push({ text: "LIVE CAMERA PHOTO: decide what is in this photo. If the elephant from the reference photos (or any other elephant) is visible, the answer is elephant." });
+  }
+  parts.push({ text: PROMPT });
+  parts.push({ inline_data: { mime_type: "image/jpeg", data: img } });
+  return parts;
+}
 
 async function askGemini(why) {
   const key = $("apiKey").value.trim(), model = $("model").value;
@@ -194,7 +249,7 @@ async function askGemini(why) {
   $("reason").textContent = "Asking Gemini… (" + why + ")";
   try {
     const body = {
-      contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: "image/jpeg", data: img } }] }],
+      contents: [{ parts: buildParts(img) }],
       generationConfig: {
         temperature: 0,
         responseMimeType: "application/json",
