@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elephant Alert Post - Gemini AI</title>
+<style>
+  :root { --bg:#0f1512; --card:#18211c; --line:#2a3a31; --text:#e8efe9; --muted:#9db0a3; --green:#3ecf7a; --red:#ff5a4f; --amber:#ffb23f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 24px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .grid { display:grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 820px) { .grid { grid-template-columns: 1.2fr 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  label { font-size: 13px; color: var(--muted); display:block; margin: 8px 0 4px; }
+  input[type=text], input[type=password], select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #0c110e; color: var(--text); font-size: 15px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { flex: 1 1 140px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: #22302a; color: var(--text); font-size: 15px; cursor: pointer; }
+  button.primary { background: #1f6f45; border-color: #2a8a58; }
+  button:disabled { opacity: .45; cursor: default; }
+  .status { display:flex; gap:8px; flex-wrap: wrap; font-size: 13px; margin-top: 10px; }
+  .pill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.on { color: #0c110e; background: var(--green); border-color: var(--green); }
+  video { width: 100%; border-radius: 10px; background: #000; display:block; min-height: 180px; }
+  #banner { text-align:center; font-size: 30px; font-weight: 800; padding: 16px; border-radius: 10px; margin-top: 10px; background: #22302a; }
+  #banner.elephant { background: var(--red); color: #fff; }
+  #banner.person { background: var(--amber); color: #2b1a00; }
+  #reason { text-align:center; color: var(--muted); font-size: 14px; margin-top: 6px; min-height: 20px; }
+  #snap { width: 100%; border-radius: 8px; margin-top: 8px; display:none; }
+  .opt { display:flex; align-items:center; gap:8px; font-size: 14px; margin-top: 10px; }
+  .opt select { width: auto; flex: 1; }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); max-height: 180px; overflow-y: auto; white-space: pre-wrap; background:#0c110e; padding:8px; border-radius: 8px; border:1px solid var(--line); margin-top: 10px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Elephant Alert Post</h1>
+  <p class="sub">Tablet camera + Gemini AI + ESP32 — no model training needed</p>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Live camera</h2>
+        <video id="video" autoplay playsinline muted></video>
+        <div id="banner">Watching…</div>
+        <div id="reason"></div>
+        <img id="snap" alt="Last photo sent to Gemini">
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>1. Gemini</h2>
+        <label for="apiKey">Gemini API key (saved only on this device)</label>
+        <input id="apiKey" type="password" placeholder="AIza…" autocomplete="off">
+        <label for="model">Model</label>
+        <select id="model"><option value="">Press "Check key" to load models</option></select>
+        <div class="row">
+          <button id="btnKey">Check key</button>
+          <button id="btnCam" class="primary">Start camera</button>
+          <button id="btnFlip">Switch camera</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h2>2. Connect ESP32</h2>
+        <div class="row">
+          <button id="btnBle">Bluetooth (tablet)</button>
+          <button id="btnUsb">USB (laptop)</button>
+        </div>
+        <div class="status">
+          <span id="pKey" class="pill">Gemini: not set</span>
+          <span id="pCam" class="pill">Camera: off</span>
+          <span id="pLink" class="pill">ESP32: not connected</span>
+          <span id="pPir" class="pill">PIR: quiet</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h2>3. When to check</h2>
+        <div class="opt"><input id="optPir" type="checkbox" checked><label for="optPir" style="margin:0">Check when PIR feels movement</label></div>
+        <div class="opt"><span>Also check every</span>
+          <select id="optEvery">
+            <option value="0">Off</option>
+            <option value="10">10 s</option>
+            <option value="20" selected>20 s</option>
+            <option value="60">60 s</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="btnRun" class="primary">Start watching</button>
+          <button id="btnNow">Check now</button>
+        </div>
+        <div class="row">
+          <button data-send="E">Test E (alarm)</button>
+          <button data-send="P">Test P</button>
+          <button data-send="C">Stop C</button>
+        </div>
+        <div id="log"></div>
+        <p class="hint">Free Gemini keys have a per-minute limit, so the page waits at least 5 s between checks. Bluetooth: Android Chrome, Bluetooth + Location ON, choose "QPLUS-ELEPHANT". USB: close Arduino Serial Monitor first.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const MIN_GAP_MS = 5000;
+const API = "https://generativelanguage.googleapis.com/v1beta/";
+
+let stream = null, facing = "environment", watching = false, busy = false, lastCall = 0, timer = null;
+let serialPort = null, serialWriter = null, bleRx = null;
+
+const $ = id => document.getElementById(id);
+function log(msg) { const t = new Date().toLocaleTimeString(); $("log").textContent = `[${t}] ${msg}\n` + $("log").textContent.slice(0, 5000); }
+function pill(id, text, on) { const p = $(id); p.textContent = text; p.classList.toggle("on", !!on); }
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+
+$("apiKey").value = load("geminiKey");
+const savedModel = load("geminiModel");
+if (savedModel) $("model").innerHTML = `<option value="${savedModel}">${savedModel}</option>`;
+if ($("apiKey").value) pill("pKey", "Gemini: key saved", true);
+
+function versionScore(name) {
+  const m = name.match(/gemini-(\d+(?:\.\d+)?)/);
+  let s = m ? parseFloat(m[1]) * 100 : 0;
+  if (/preview|exp/.test(name)) s -= 5;
+  return s;
+}
+
+$("btnKey").addEventListener("click", async () => {
+  const key = $("apiKey").value.trim();
+  if (!key) { alert("Paste your Gemini API key first."); return; }
+  store("geminiKey", key);
+  try {
+    const r = await fetch(API + "models?pageSize=200", { headers: { "x-goog-api-key": key } });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error ? j.error.message : r.status);
+    const names = (j.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map(m => m.name.replace("models/", ""))
+      .filter(n => /flash/.test(n) && !/live|audio|tts|image|embedding|thinking/.test(n))
+      .sort((a, b) => versionScore(b) - versionScore(a) || a.length - b.length);
+    if (!names.length) throw new Error("No Flash model found for this key");
+    $("model").innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join("");
+    store("geminiModel", names[0]);
+    pill("pKey", "Gemini: OK", true);
+    log("Key OK. Using " + names[0]);
+  } catch (e) { pill("pKey", "Gemini: key error", false); log("Key error: " + e.message); alert("Key problem: " + e.message); }
+});
+$("model").addEventListener("change", () => store("geminiModel", $("model").value));
+
+async function startCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  $("video").srcObject = stream;
+  pill("pCam", "Camera: " + (facing === "user" ? "front" : "back"), true);
+}
+$("btnCam").addEventListener("click", async () => { try { await startCamera(); } catch (e) { log("Camera error: " + e.message); alert("Camera error: " + e.message); } });
+$("btnFlip").addEventListener("click", async () => { facing = facing === "environment" ? "user" : "environment"; if (stream) { try { await startCamera(); } catch (e) { log("Camera error: " + e.message); } } });
+
+function grabFrame() {
+  const v = $("video");
+  if (!v.videoWidth) return null;
+  const w = 640, h = Math.round(640 * v.videoHeight / v.videoWidth);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d").drawImage(v, 0, 0, w, h);
+  const url = c.toDataURL("image/jpeg", 0.75);
+  $("snap").src = url; $("snap").style.display = "block";
+  return url.split(",")[1];
+}
+
+const PROMPT = `You are the eyes of an elephant early-warning post at a village edge (a school demo).
+Look at the photo. Decide what is in it:
+- "elephant": any elephant is visible — a real elephant, a toy or model elephant, or an elephant figure. Even if it is small, lying down or partly hidden.
+- "person": a person, face, hand or body part is visible and there is no elephant.
+- "nothing": neither.
+If an elephant and a person are both visible, answer "elephant".`;
+
+async function askGemini(why) {
+  const key = $("apiKey").value.trim(), model = $("model").value;
+  if (!key || !model) { log("Set the API key and press Check key first"); return; }
+  if (!stream) { log("Start the camera first"); return; }
+  if (busy || Date.now() - lastCall < MIN_GAP_MS) return;
+  const img = grabFrame(); if (!img) return;
+  busy = true; lastCall = Date.now();
+  $("reason").textContent = "Asking Gemini… (" + why + ")";
+  try {
+    const body = {
+      contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: "image/jpeg", data: img } }] }],
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: "application/json",
+        responseSchema: { type: "OBJECT", properties: {
+          result: { type: "STRING", enum: ["elephant", "person", "nothing"] },
+          confidence: { type: "NUMBER" },
+          reason: { type: "STRING" } }, required: ["result", "confidence"] }
+      }
+    };
+    const r = await fetch(API + "models/" + model + ":generateContent", {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error ? j.error.message : "HTTP " + r.status);
+    const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}";
+    const ans = JSON.parse(text);
+    act(ans.result, ans.confidence ?? 0, ans.reason || "");
+  } catch (e) {
+    $("reason").textContent = "Gemini error";
+    log("Gemini error: " + e.message);
+    if (/quota|rate|429|exhausted/i.test(e.message)) log("Free limit reached – wait a minute or use a longer interval");
+  } finally { busy = false; }
+}
+
+function act(result, conf, reason) {
+  const b = $("banner"), pct = Math.round(conf * 100);
+  $("reason").textContent = `${result} · ${pct}% · ${reason}`;
+  log(`Gemini: ${result} (${pct}%) ${reason}`);
+  if (result === "elephant" && conf >= 0.5) {
+    b.className = "elephant"; b.textContent = "ELEPHANT! ALARM";
+    send("E");
+  } else if (result === "person" && conf >= 0.5) {
+    b.className = "person"; b.textContent = "Person";
+    send("P");
+  } else {
+    b.className = ""; b.textContent = "Clear – watching…";
+  }
+}
+
+async function send(ch) {
+  try {
+    const data = new TextEncoder().encode(ch);
+    if (serialWriter) await serialWriter.write(data);
+    if (bleRx) { if (bleRx.writeValueWithoutResponse) await bleRx.writeValueWithoutResponse(data); else await bleRx.writeValue(data); }
+    if (!serialWriter && !bleRx) log("ESP32 not connected – could not send " + ch); else log("Sent " + ch + " to ESP32");
+  } catch (e) { log("Send error: " + e.message); }
+}
+
+let lastMotion = 0;
+function onBoardLine(line) {
+  line = line.trim(); if (!line) return;
+  if (line === "M") {
+    lastMotion = Date.now();
+    pill("pPir", "PIR: movement!", true);
+    setTimeout(() => { if (Date.now() - lastMotion >= 1500) pill("pPir", "PIR: quiet", false); }, 1600);
+    if (watching && $("optPir").checked) askGemini("PIR movement");
+  } else log("ESP32: " + line);
+}
+
+function schedule() {
+  clearInterval(timer);
+  const s = parseInt($("optEvery").value, 10);
+  if (watching && s > 0) timer = setInterval(() => askGemini("timer"), s * 1000);
+}
+$("optEvery").addEventListener("change", schedule);
+$("btnRun").addEventListener("click", () => {
+  watching = !watching;
+  $("btnRun").textContent = watching ? "Stop watching" : "Start watching";
+  log(watching ? "Watching started" : "Watching stopped");
+  schedule();
+  if (watching) askGemini("start");
+});
+$("btnNow").addEventListener("click", () => { lastCall = 0; askGemini("manual"); });
+document.querySelectorAll("[data-send]").forEach(b => b.addEventListener("click", () => send(b.dataset.send)));
+
+$("btnUsb").addEventListener("click", async () => {
+  if (!("serial" in navigator)) { alert("USB needs Chrome or Edge on a laptop."); return; }
+  try {
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 115200 });
+    serialWriter = serialPort.writable.getWriter();
+    pill("pLink", "ESP32: USB", true); log("USB connected");
+    readSerial();
+  } catch (e) { log("USB error: " + e.message); }
+});
+async function readSerial() {
+  const dec = new TextDecoder(); let buf = "";
+  while (serialPort && serialPort.readable) {
+    const reader = serialPort.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true }); let i;
+        while ((i = buf.indexOf("\n")) >= 0) { onBoardLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+      }
+    } catch (e) { log("USB read stopped: " + e.message); break; }
+    finally { reader.releaseLock(); }
+  }
+  serialWriter = null; pill("pLink", "ESP32: not connected", false);
+}
+
+$("btnBle").addEventListener("click", async () => {
+  if (!navigator.bluetooth) { alert("Bluetooth needs Chrome on Android. iPad/iPhone Safari is not supported."); return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "QPLUS" }, { services: [NUS_SERVICE] }], optionalServices: [NUS_SERVICE] });
+    dev.addEventListener("gattserverdisconnected", () => { bleRx = null; pill("pLink", "ESP32: not connected", false); log("Bluetooth disconnected"); });
+    const svc = await (await dev.gatt.connect()).getPrimaryService(NUS_SERVICE);
+    bleRx = await svc.getCharacteristic(NUS_RX);
+    const tx = await svc.getCharacteristic(NUS_TX);
+    await tx.startNotifications();
+    tx.addEventListener("characteristicvaluechanged", ev => onBoardLine(new TextDecoder().decode(ev.target.value)));
+    pill("pLink", "ESP32: Bluetooth", true); log("Bluetooth connected: " + dev.name);
+  } catch (e) { log("Bluetooth error: " + e.message); }
+});
+</script>
+</body>
+</html>

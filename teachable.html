@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elephant Alert Post - AI page</title>
+<style>
+  :root { --bg:#0f1512; --card:#18211c; --line:#2a3a31; --text:#e8efe9; --muted:#9db0a3; --green:#3ecf7a; --red:#ff5a4f; --amber:#ffb23f; --blue:#5aa9ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  label { font-size: 13px; color: var(--muted); display:block; margin-bottom: 6px; }
+  input[type=text] { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #0c110e; color: var(--text); font-size: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { flex: 1 1 140px; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line); background: #22302a; color: var(--text); font-size: 15px; cursor: pointer; }
+  button.primary { background: #1f6f45; border-color: #2a8a58; }
+  button:disabled { opacity: .45; cursor: default; }
+  .status { display:flex; gap:8px; flex-wrap: wrap; font-size: 13px; }
+  .pill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.on { color: #0c110e; background: var(--green); border-color: var(--green); }
+  #camWrap { position: relative; display:flex; justify-content:center; background:#000; border-radius: 10px; overflow:hidden; min-height: 120px; }
+  #camWrap canvas { width: 100%; max-width: 400px; height: auto; display:block; }
+  #banner { text-align:center; font-size: 26px; font-weight: 700; padding: 14px; border-radius: 10px; margin-top: 10px; background: #22302a; }
+  #banner.elephant { background: var(--red); color: #fff; }
+  #banner.person { background: var(--amber); color: #2b1a00; }
+  .bar { margin: 8px 0; }
+  .bar .name { display:flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .bar .track { height: 12px; background: #0c110e; border-radius: 6px; overflow: hidden; border:1px solid var(--line); }
+  .bar .fill { height: 100%; width: 0%; background: var(--blue); transition: width .15s; }
+  .opt { display:flex; align-items:center; gap:8px; font-size: 14px; margin-top: 8px; }
+  .opt input[type=range] { flex: 1; }
+  #log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); max-height: 160px; overflow-y: auto; white-space: pre-wrap; background:#0c110e; padding:8px; border-radius: 8px; border:1px solid var(--line); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Elephant Alert Post</h1>
+  <p class="sub">AI early warning: camera + Teachable Machine + ESP32</p>
+
+  <div class="card">
+    <h2>1. Teachable Machine model</h2>
+    <label for="modelUrl">Paste your model link (Export Model → Upload → copy link)</label>
+    <input id="modelUrl" type="text" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXX/">
+    <div class="row">
+      <button id="btnLoad" class="primary">Load model + start camera</button>
+      <button id="btnFlip">Switch camera</button>
+    </div>
+    <p class="hint">Train 3 classes: <b>Elephant</b>, <b>Person</b>, <b>Nothing</b>. Names are matched by the words "elephant" and "person", so small spelling differences are fine.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. Connect to ESP32</h2>
+    <div class="row">
+      <button id="btnUsb">Connect USB (laptop)</button>
+      <button id="btnBle">Connect Bluetooth (phone)</button>
+    </div>
+    <div class="row status">
+      <span id="pModel" class="pill">Model: off</span>
+      <span id="pCam" class="pill">Camera: off</span>
+      <span id="pLink" class="pill">ESP32: not connected</span>
+      <span id="pPir" class="pill">PIR: quiet</span>
+    </div>
+    <p class="hint">USB: close the Arduino Serial Monitor first. Bluetooth: Android + Chrome, Bluetooth and Location ON, pick "QPLUS-ELEPHANT".</p>
+  </div>
+
+  <div class="card">
+    <h2>3. Live view</h2>
+    <div id="camWrap"></div>
+    <div id="banner">Watching…</div>
+    <div id="bars"></div>
+    <div class="opt"><input id="optPir" type="checkbox" checked><label for="optPir" style="margin:0">Alarm only after PIR feels movement (last 10 s)</label></div>
+    <div class="opt"><span>Confidence</span><input id="optThr" type="range" min="50" max="99" value="85"><span id="thrVal">85%</span></div>
+  </div>
+
+  <div class="card">
+    <h2>4. Manual test</h2>
+    <div class="row">
+      <button data-send="E">Send E (alarm)</button>
+      <button data-send="P">Send P (person)</button>
+      <button data-send="C">Send C (stop)</button>
+    </div>
+    <div class="row"><div id="log" style="flex:1"></div></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+<script>
+const NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+const HOLD_MS = 1000;
+const ALARM_REPEAT_MS = 15000;
+const PERSON_REPEAT_MS = 1500;
+const PIR_WINDOW_MS = 10000;
+
+let model = null, webcam = null, labels = [], facing = "environment", running = false;
+let serialPort = null, serialWriter = null, bleRx = null, bleDevice = null;
+let lastMotion = 0, elephantSince = 0, lastAlarmSent = 0, lastPersonSent = 0, state = "nothing";
+
+const $ = id => document.getElementById(id);
+const logBox = $("log");
+
+function log(msg) {
+  const t = new Date().toLocaleTimeString();
+  logBox.textContent = `[${t}] ${msg}\n` + logBox.textContent.slice(0, 4000);
+}
+function pill(id, text, on) { const p = $(id); p.textContent = text; p.classList.toggle("on", !!on); }
+
+try { const saved = localStorage.getItem("elephantModelUrl"); if (saved) $("modelUrl").value = saved; } catch (e) {}
+
+$("optThr").addEventListener("input", () => { $("thrVal").textContent = $("optThr").value + "%"; });
+
+function normaliseUrl(u) {
+  u = u.trim();
+  if (!u) return "";
+  if (!u.endsWith("/")) u += "/";
+  return u;
+}
+
+async function startCamera() {
+  if (webcam) { running = false; try { webcam.stop(); } catch (e) {} }
+  webcam = new tmImage.Webcam(320, 320, facing === "user");
+  await webcam.setup({ facingMode: facing });
+  await webcam.play();
+  const wrap = $("camWrap"); wrap.innerHTML = ""; wrap.appendChild(webcam.canvas);
+  pill("pCam", "Camera: " + (facing === "user" ? "front" : "back"), true);
+  running = true;
+  requestAnimationFrame(loop);
+}
+
+$("btnLoad").addEventListener("click", async () => {
+  const base = normaliseUrl($("modelUrl").value);
+  if (!base) { alert("Paste your Teachable Machine model link first."); return; }
+  try {
+    pill("pModel", "Model: loading…", false);
+    model = await tmImage.load(base + "model.json", base + "metadata.json");
+    labels = model.getClassLabels();
+    try { localStorage.setItem("elephantModelUrl", base); } catch (e) {}
+    pill("pModel", "Model: " + labels.join(" / "), true);
+    buildBars();
+    log("Model loaded: " + labels.join(", "));
+    if (!labels.some(l => /elephant/i.test(l))) log("WARNING: no class named Elephant in your model");
+    await startCamera();
+  } catch (e) {
+    pill("pModel", "Model: error", false);
+    log("Model/camera error: " + e.message);
+    alert("Could not load the model or camera.\n" + e.message);
+  }
+});
+
+$("btnFlip").addEventListener("click", async () => {
+  facing = facing === "environment" ? "user" : "environment";
+  if (model) { try { await startCamera(); } catch (e) { log("Camera error: " + e.message); } }
+});
+
+function buildBars() {
+  $("bars").innerHTML = labels.map((l, i) =>
+    `<div class="bar"><div class="name"><span>${l}</span><span id="pct${i}">0%</span></div><div class="track"><div class="fill" id="fill${i}"></div></div></div>`
+  ).join("");
+}
+
+async function loop() {
+  if (!running) return;
+  webcam.update();
+  if (model) await predict();
+  requestAnimationFrame(loop);
+}
+
+async function predict() {
+  const preds = await model.predict(webcam.canvas);
+  let top = preds[0];
+  preds.forEach((p, i) => {
+    const pct = Math.round(p.probability * 100);
+    const f = $("fill" + i), t = $("pct" + i);
+    if (f) f.style.width = pct + "%";
+    if (t) t.textContent = pct + "%";
+    if (p.probability > top.probability) top = p;
+  });
+  decide(top.className, top.probability);
+}
+
+function decide(name, prob) {
+  const now = Date.now();
+  const thr = $("optThr").value / 100;
+  const pirOk = !$("optPir").checked || (now - lastMotion < PIR_WINDOW_MS);
+  const banner = $("banner");
+  let seen = "nothing";
+  if (prob >= thr && /elephant/i.test(name)) seen = "elephant";
+  else if (prob >= thr && /person|human|people/i.test(name)) seen = "person";
+
+  if (seen === "elephant") {
+    if (state !== "elephant") elephantSince = now;
+    state = "elephant";
+    const held = now - elephantSince >= HOLD_MS;
+    banner.className = "elephant";
+    banner.textContent = pirOk ? (held ? "ELEPHANT! ALARM" : "Elephant? checking…") : "Elephant seen (waiting for PIR)";
+    if (held && pirOk && now - lastAlarmSent > ALARM_REPEAT_MS) {
+      send("E"); lastAlarmSent = now; log("Elephant confirmed → sent E");
+    }
+  } else if (seen === "person") {
+    state = "person";
+    banner.className = "person";
+    banner.textContent = "Person";
+    if (now - lastPersonSent > PERSON_REPEAT_MS) { send("P"); lastPersonSent = now; }
+  } else {
+    state = "nothing";
+    banner.className = "";
+    banner.textContent = "Watching…";
+  }
+}
+
+async function send(ch) {
+  try {
+    if (serialWriter) await serialWriter.write(new TextEncoder().encode(ch));
+    if (bleRx) {
+      const data = new TextEncoder().encode(ch);
+      if (bleRx.writeValueWithoutResponse) await bleRx.writeValueWithoutResponse(data);
+      else await bleRx.writeValue(data);
+    }
+    if (!serialWriter && !bleRx) log("Not connected – could not send " + ch);
+  } catch (e) { log("Send error: " + e.message); }
+}
+
+function onBoardLine(line) {
+  line = line.trim();
+  if (!line) return;
+  if (line === "M") {
+    lastMotion = Date.now();
+    pill("pPir", "PIR: movement!", true);
+    setTimeout(() => { if (Date.now() - lastMotion >= 1500) pill("pPir", "PIR: quiet", false); }, 1600);
+  } else {
+    log("ESP32: " + line);
+  }
+}
+
+$("btnUsb").addEventListener("click", async () => {
+  if (!("serial" in navigator)) { alert("USB needs Chrome or Edge on a laptop/desktop."); return; }
+  try {
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 115200 });
+    serialWriter = serialPort.writable.getWriter();
+    pill("pLink", "ESP32: USB", true);
+    log("USB connected (board may reset, wait 2 s)");
+    readSerial();
+  } catch (e) { log("USB error: " + e.message); }
+});
+
+async function readSerial() {
+  const decoder = new TextDecoder();
+  let buf = "";
+  while (serialPort && serialPort.readable) {
+    const reader = serialPort.readable.getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) { onBoardLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+      }
+    } catch (e) { log("USB read stopped: " + e.message); break; }
+    finally { reader.releaseLock(); }
+  }
+  serialWriter = null;
+  pill("pLink", "ESP32: not connected", false);
+}
+
+$("btnBle").addEventListener("click", async () => {
+  if (!navigator.bluetooth) { alert("Bluetooth needs Chrome on Android (or a laptop with Bluetooth). iPhone Safari is not supported."); return; }
+  try {
+    bleDevice = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "QPLUS" }, { services: [NUS_SERVICE] }], optionalServices: [NUS_SERVICE] });
+    bleDevice.addEventListener("gattserverdisconnected", () => { bleRx = null; pill("pLink", "ESP32: not connected", false); log("Bluetooth disconnected"); });
+    const server = await bleDevice.gatt.connect();
+    const svc = await server.getPrimaryService(NUS_SERVICE);
+    bleRx = await svc.getCharacteristic(NUS_RX);
+    const tx = await svc.getCharacteristic(NUS_TX);
+    await tx.startNotifications();
+    tx.addEventListener("characteristicvaluechanged", ev => onBoardLine(new TextDecoder().decode(ev.target.value)));
+    pill("pLink", "ESP32: Bluetooth", true);
+    log("Bluetooth connected: " + bleDevice.name);
+  } catch (e) { log("Bluetooth error: " + e.message); }
+});
+
+document.querySelectorAll("[data-send]").forEach(b => b.addEventListener("click", () => { const c = b.dataset.send; send(c); log("Manual → sent " + c); }));
+</script>
+</body>
+</html>
